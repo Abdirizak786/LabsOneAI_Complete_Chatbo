@@ -1,0 +1,50 @@
+{% extends "index.html" %}
+
+{% block content %}
+
+<div class="container mt-5">
+
+    <h2>Image Generator</h2>
+
+    <form action="/image" method="POST">
+
+        <div class="input-group mb-3">
+
+            <input
+                type="text"
+                class="form-control"
+                name="user_input"
+                placeholder="Describe your image..."
+                required>
+
+            <button class="btn btn-primary">
+                Generate
+            </button>
+
+        </div>
+
+    </form>
+
+    {% if error %}
+
+    <div class="alert alert-danger">
+        {{ error }}
+    </div>
+
+    {% endif %}
+
+    {% if image_url %}
+
+    <div class="mt-4">
+
+        <img
+            src="{{ image_url }}"
+            class="img-fluid rounded shadow">
+
+    </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

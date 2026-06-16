@@ -1,0 +1,179 @@
+{% include 'index.html' %}
+
+<div class="container mt-5">
+    <h3>Add input to chat with personal Chatbot</h3>
+
+    <div class="card text-center mt-3">
+        <div class="card-header">
+            Chat History
+        </div>
+
+        <!-- FIX: ID must match JS -->
+        <div class="card-body chat-history" id="chatHistory">
+            <!-- auto populate here -->
+
+            {% for response in chat_responses %}
+
+        <div class="{{ 'chat-message user-input' if loop.index0 is even else 'chat-message ai-response' }}">
+          {{ response }}
+        </div>
+        {% endfor %}
+
+
+        </div>
+    </div>
+
+    <div class="container mt-3">
+        <div class="input-group mb-3">
+            <input
+                type="text"
+                class="form-control"
+                placeholder="Add input here"
+                id="userInput"
+            >
+
+            <button
+                class="btn btn-outline-primary"
+                type="button"
+                id="sendButton"
+            >
+                Send
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/* =========================
+   1. WebSocket connection
+========================= */
+
+let websocketURL;
+
+if (
+    window.location.hostname === "127.0.0.1" ||
+    window.location.hostname === "localhost"
+) {
+    websocketURL = "ws://localhost:8000/ws";
+} else {
+    websocketURL = `wss://${window.location.hostname}/ws`;
+}
+
+const ws = new WebSocket(websocketURL);
+
+/* =========================
+   2. DOM elements
+========================= */
+
+const sendButton = document.getElementById("sendButton");
+const userInput = document.getElementById("userInput");
+const chatHistory = document.getElementById("chatHistory");
+
+/* =========================
+   3. State tracking
+========================= */
+
+let lastAIMessageDiv = null;
+let isNewUserMessage = true;
+
+/* =========================
+   4. Receive messages
+========================= */
+
+ws.onmessage = function(event) {
+    const message = event.data.trim();
+
+    // streaming continuation
+    if (lastAIMessageDiv && !isNewUserMessage) {
+
+        const noSpaceChars = [",", ".", "!", "?", ";", ":", "'"];
+        const addSpace = !noSpaceChars.includes(message.charAt(0));
+
+        lastAIMessageDiv.textContent += (addSpace ? " " : "") + message;
+
+    } else {
+        // new AI message
+        const messageDiv = document.createElement("div");
+        messageDiv.className = "chat-message ai-response";
+        messageDiv.textContent = message;
+
+        chatHistory.appendChild(messageDiv);
+
+        lastAIMessageDiv = messageDiv;
+        isNewUserMessage = false;
+    }
+
+    chatHistory.scrollTop = chatHistory.scrollHeight;
+};
+
+/* =========================
+   5. Send message
+========================= */
+
+function sendMessage() {
+    const message = userInput.value.trim();
+
+    if (!message) return;
+
+    // user message UI
+    const userDiv = document.createElement("div");
+    userDiv.className = "chat-message user-input";
+    userDiv.textContent = message;
+
+    chatHistory.appendChild(userDiv);
+
+    // send to backend safely
+    if (ws.readyState === WebSocket.OPEN) {
+        ws.send(message);
+    }
+
+    userInput.value = "";
+
+    // reset AI stream state
+    isNewUserMessage = true;
+    lastAIMessageDiv = null;
+
+    chatHistory.scrollTop = chatHistory.scrollHeight;
+}
+
+/* =========================
+   6. Events
+========================= */
+
+sendButton.onclick = sendMessage;
+
+userInput.addEventListener("keypress", function(event) {
+    if (event.key === "Enter") {
+        sendMessage();
+    }
+});
+
+/* =========================
+   7. Connection status
+========================= */
+
+ws.onopen = () => console.log("WebSocket connected");
+ws.onclose = () => console.log("WebSocket disconnected");
+ws.onerror = (err) => console.error("WebSocket error:", err);
+</script>
+
+<style>
+.chat-message {
+    padding: 8px;
+    margin: 5px;
+    border-radius: 8px;
+    max-width: 70%;
+}
+
+.user-input {
+    background: #d1e7dd;
+    text-align: right;
+    margin-left: auto;
+}
+
+.ai-response {
+    background: #f8d7da;
+    text-align: left;
+    margin-right: auto;
+}
+</style>
